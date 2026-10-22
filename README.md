@@ -113,6 +113,8 @@ clockify-export --install-systemd
 
 This copies the bundled service/timer into `~/.config/systemd/user/` and enables the timer.
 
+See below for other options.
+
 ## Command-line options
 
 ```bash
