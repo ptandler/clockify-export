@@ -64,6 +64,25 @@ class TestCLI:
                     assert "api_key" in content
                     assert "export_dir" in content
 
+    def test_config_help_flag(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            run_main(["--config-help"])
+        assert exc.value.code == 0
+        captured = capsys.readouterr()
+        assert "api_key" in captured.out
+        assert "refetch" in captured.out
+
+    def test_install_systemd_flag(self, tmp_path):
+        with isolated_env(tmp_path):
+            expected_dir = tmp_path / ".config" / "systemd" / "user"
+            with patch("clockify_export.systemd_install.subprocess.run") as mock_run:
+                run_main(["--install-systemd"])
+                assert mock_run.call_count >= 2
+                assert any(call.args[0][:3] == ["systemctl", "--user", "daemon-reload"] for call in mock_run.call_args_list)
+                installed_files = list(expected_dir.glob("*"))
+                assert any(f.name == "clockify-export.service" for f in installed_files)
+                assert any(f.name == "clockify-export.timer" for f in installed_files)
+
     def test_missing_api_key_exits(self, capsys, tmp_path):
         with isolated_env(tmp_path) as config_dir:
             with patch("clockify_export.config.CONFIG_DIR", config_dir):
@@ -92,20 +111,25 @@ class TestCLI:
     def test_status_flag_shows_state(self, capsys, tmp_path, sample_state):
         with isolated_env(tmp_path) as config_dir:
             (config_dir / "config.toml").write_text('api_key = "test_key"\nexport_dir = "export"\n')
-            (config_dir / "state.json").write_text('{"ws123": {"last_exported": "2026-01-15T17:00:00+00:00"}}')
+            (config_dir / "state.json").write_text('{"ws123": {"last_exported": "2026-01-15T17:00:00+00:00", "name": "Old Workspace"}}')
             with patch("clockify_export.config.CONFIG_DIR", config_dir):
                 with patch("clockify_export.config.CONFIG_FILE", config_dir / "config.toml"):
                     with patch("clockify_export.config.STATE_FILE", config_dir / "state.json"):
                         with patch("clockify_export.cli.ClockifyAPI") as mock_api_class:
                             mock_api = MagicMock()
-                            mock_api.get_workspaces.return_value = [{"id": "ws1", "name": "WS"}]
+                            mock_api.get_workspaces.return_value = [{"id": "ws1", "name": "WS"}, {"id": "ws2", "name": "Other Workspace"}]
                             mock_api_class.return_value = mock_api
 
                             run_main(["--status"])
                             captured = capsys.readouterr()
                             assert "Export directory:" in captured.out
-                            assert "Export state:" in captured.out
-                            assert "ws123" in captured.out
+                            assert "Workspace status:" in captured.out
+                            assert "WS (ws1)" in captured.out
+                            assert "Other Workspace (ws2)" in captured.out
+                            assert "Old Workspace (ws123)" in captured.out
+                            assert "available" not in captured.out.lower()
+                            assert "missing from API" in captured.out
+                            assert "last_exported" in captured.out
 
     def test_workspace_filtering(self, tmp_path):
         with isolated_env(tmp_path) as config_dir:

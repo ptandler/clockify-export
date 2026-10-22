@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- CLI config help now documents supported config entries and example values (`--config-help`).
+- Workspace subset exports can be configured via `workspaces = [...]` in config or repeated `-w/--workspace` flags.
+- `mise install-systemd` installs the user-level systemd service and timer for daily exports.
+- `--status` now shows workspace names with IDs and marks stale state entries that are missing from the API.
+
+### Changed
+- Export state now stores each workspace name alongside the last exported timestamp so deleted or renamed workspaces remain identifiable.
+- Updated project plan status: workspace subset workflow, config help, and user systemd installation are complete and documented.
+
 ## [0.2.0]
 
 ### Added

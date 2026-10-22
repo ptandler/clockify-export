@@ -26,6 +26,7 @@ DEFAULTS = {
     "api_key": None,
     "export_dir": "export",
     "refetch": 1,
+    "workspaces": [],
 }
 
 CONFIG_HELP = """
@@ -33,12 +34,14 @@ Supported configuration options (config.toml):
   api_key       - Clockify API key (required)
   export_dir    - Output directory for CSV files (default: "export")
   refetch       - Number of months to re-fetch from last exported date (default: 1)
+  workspaces    - Optional list of workspace names to export (e.g. ["Workspace One", "Workspace Two"])
 
 Example config.toml:
   # Clockify export configuration
   api_key = "YOUR_API_KEY"
   export_dir = "export"
   refetch = 1
+  workspaces = ["Workspace One", "Workspace Two"]
 """
 
 
@@ -74,9 +77,20 @@ class Config:
         )
 
         full = getattr(args, "full", False) if args else False
-        workspaces = getattr(args, "workspace", []) if args else []
+        cli_workspaces = getattr(args, "workspace", None) if args else None
+        if cli_workspaces is None:
+            cli_workspaces = []
+        if isinstance(cli_workspaces, str):
+            workspaces = [cli_workspaces]
+        else:
+            workspaces = list(cli_workspaces)
+        if not workspaces:
+            file_workspaces = file_cfg.get("workspaces", DEFAULTS["workspaces"])
+            if isinstance(file_workspaces, str):
+                file_workspaces = [file_workspaces]
+            workspaces = list(file_workspaces)
         from_date = getattr(args, "from_date", None) if args else None
-        
+
         # For refetch: CLI arg wins, then config file, then default
         if args and getattr(args, "refetch", None) is not None:
             refetch = args.refetch
@@ -135,6 +149,8 @@ def create_config_file(api_key: str = "", export_dir: str = "export") -> Path:
         f'export_dir = "{export_dir}"\n'
         "# Number of months to re-fetch from last exported date (default: 1)\n"
         "refetch = 1\n"
+        "# Optional: export only specific workspace names\n"
+        "# workspaces = [\"Workspace One\", \"Workspace Two\"]\n"
     )
     return CONFIG_FILE
 
@@ -194,9 +210,16 @@ def get_last_exported(workspace_id: str) -> str | None:
     return state.get(workspace_id, {}).get("last_exported")
 
 
-def set_last_exported(workspace_id: str, timestamp: str) -> None:
+def set_last_exported(workspace_id: str, timestamp: str, workspace_name: str | None = None) -> None:
     state = get_state()
     ws = state.setdefault(workspace_id, {})
     ws["last_exported"] = timestamp
+    if workspace_name is not None:
+        ws["name"] = workspace_name
     ws["updated_at"] = datetime.now(timezone.utc).isoformat()
     save_state(state)
+
+
+def get_workspace_name(workspace_id: str) -> str | None:
+    state = get_state()
+    return state.get(workspace_id, {}).get("name")

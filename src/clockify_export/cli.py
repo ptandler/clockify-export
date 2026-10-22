@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from .api import ClockifyAPI, ClockifyError
 from .config import CONFIG_FILE, Config, CONFIG_HELP, create_config_file, get_last_exported, set_last_exported, parse_from_date, calculate_last_months, calculate_refetch_date
 from .export import export_workspace
+from .systemd_install import install_systemd_user_units
 from . import __version__
 
 
@@ -75,9 +76,19 @@ def main() -> None:
         help="Show export state and exit",
     )
     parser.add_argument(
+        "--config-help",
+        action="store_true",
+        help="Print supported configuration entries and exit",
+    )
+    parser.add_argument(
         "--init-config",
         action="store_true",
         help="Create ~/.config/clockify-export/config.toml and exit",
+    )
+    parser.add_argument(
+        "--install-systemd",
+        action="store_true",
+        help="Install the user-level systemd service and timer for daily exports",
     )
     parser.add_argument(
         "--no-cache",
@@ -86,10 +97,18 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    if args.config_help:
+        print(CONFIG_HELP)
+        raise SystemExit(0)
+
     if args.init_config:
         path = create_config_file()
         print(f"Created config file: {path}")
         print("Edit it to set your API key and export directory.")
+        return
+
+    if args.install_systemd:
+        install_systemd_user_units()
         return
 
     # Load configuration
@@ -112,17 +131,41 @@ def main() -> None:
 
     # Status mode
     if args.status:
-        import json
         from .config import get_state
         state = get_state()
         print(f"Export directory: {cfg.export_dir}")
         print(f"Config file: {CONFIG_FILE}")
-        if not state:
-            print("No export state found.")
+        try:
+            workspaces = api.get_workspaces()
+        except ClockifyError as e:
+            print(f"Error fetching workspaces: {e}", file=sys.stderr)
+            workspaces = []
+
+        available_by_id = {str(ws.get("id")): ws for ws in workspaces if ws.get("id")}
+        workspace_ids = sorted(set(available_by_id) | set(state), key=lambda ws_id: (
+            (available_by_id.get(ws_id, {}).get("name") or state.get(ws_id, {}).get("name") or "").lower(),
+            ws_id,
+        ))
+
+        print("Workspace status:")
+        if not workspace_ids:
+            print("  No workspaces found.")
             return
-        print("Export state:")
-        for ws_id, info in state.items():
-            print(f"  {ws_id}: last_exported={info.get('last_exported', 'never')}")
+
+        for ws_id in workspace_ids:
+            info = state.get(ws_id, {})
+            api_ws = available_by_id.get(ws_id, {})
+            name = api_ws.get("name") or info.get("name") or "(unknown workspace)"
+            if ws_id in available_by_id:
+                status = ""
+            else:
+                status = " - missing from API"
+            last_exported = info.get("last_exported")
+            if last_exported:
+                detail = f" - last_exported={last_exported}"
+            else:
+                detail = " - no export state"
+            print(f"  {name} ({ws_id}){status}{detail}")
         return
 
     # Discover workspaces
@@ -193,7 +236,7 @@ def main() -> None:
             if counts:
                 # Update state to the actual latest entry date (not end of month)
                 if latest_entry_dt:
-                    set_last_exported(ws_id, latest_entry_dt.isoformat())
+                    set_last_exported(ws_id, latest_entry_dt.isoformat(), ws_name)
                 total = sum(counts.values())
                 print(f"  Total: {total} entries across {len(counts)} month(s)")
             else:

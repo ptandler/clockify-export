@@ -19,6 +19,12 @@
 
 - [ ] Auto-refresh cache when unknown project/client/tag ID encountered during entry processing
 
+## Next
+
+- [x] show config help, i.e. supported config entries
+- [x] add command to install systemd unit & timer as user
+- [x] Workspace subset workflow: use workspace names in config and CLI, and `--status` now lists available workspaces alongside saved state, including missing workspaces by ID.
+
 ---
 
 ## 📋 Backlog

@@ -11,7 +11,9 @@ from clockify_export.config import (
     Config,
     calculate_last_months,
     calculate_refetch_date,
+    get_state,
     parse_from_date,
+    set_last_exported,
 )
 
 
@@ -172,6 +174,15 @@ class TestConfigLoad:
         cfg = Config.load(args)
         assert cfg.workspaces == ["WS1", "WS2"]
 
+    def test_config_file_workspaces(self, monkeypatch, temp_config_dir):
+        import clockify_export.config as config_module
+        config_module.CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        config_module.CONFIG_FILE.write_text('api_key = "file_key"\nworkspaces = ["WS1", "WS2"]\n')
+        monkeypatch.delenv("CLOCKIFY_API_KEY", raising=False)
+        args = type("Args", (), {"api_key": None, "output_dir": None, "full": False, "workspace": None, "from_date": None, "refetch": None})()
+        cfg = Config.load(args)
+        assert cfg.workspaces == ["WS1", "WS2"]
+
     def test_cli_full(self, monkeypatch, temp_config_dir):
         monkeypatch.setenv("CLOCKIFY_API_KEY", "test_key")
         args = type("Args", (), {"api_key": None, "output_dir": None, "full": True, "workspace": [], "from_date": None, "refetch": None})()
@@ -189,6 +200,15 @@ class TestConfigLoad:
         args = type("Args", (), {"api_key": None, "output_dir": None, "full": False, "workspace": [], "from_date": None, "refetch": 5})()
         cfg = Config.load(args)
         assert cfg.refetch == 5
+
+    def test_set_last_exported_keeps_workspace_name(self, monkeypatch, tmp_path):
+        import clockify_export.config as config_module
+        config_module.CONFIG_DIR = tmp_path / ".config" / "clockify-export"
+        config_module.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        config_module.STATE_FILE = config_module.CONFIG_DIR / "state.json"
+        set_last_exported("ws123", "2026-01-15T17:00:00+00:00", "Old Workspace")
+        state = get_state()
+        assert state["ws123"]["name"] == "Old Workspace"
 
     def test_dotenv_fallback(self, monkeypatch, tmp_path):
         import clockify_export.config as config_module
