@@ -83,6 +83,19 @@ class TestCLI:
                 assert any(f.name == "clockify-export.service" for f in installed_files)
                 assert any(f.name == "clockify-export.timer" for f in installed_files)
 
+    def test_install_systemd_uses_resolved_cli_path(self, tmp_path):
+        with isolated_env(tmp_path):
+            expected_dir = tmp_path / ".config" / "systemd" / "user"
+            resolved = tmp_path / "custom-bin" / "clockify-export"
+            resolved.parent.mkdir(parents=True)
+            with patch("clockify_export.systemd_install.shutil.which", return_value=str(resolved)):
+                with patch("clockify_export.systemd_install.subprocess.run"):
+                    run_main(["--install-systemd"])
+
+            service_file = expected_dir / "clockify-export.service"
+            content = service_file.read_text(encoding="utf-8")
+            assert f"ExecStart={resolved}" in content
+
     def test_missing_api_key_exits(self, capsys, tmp_path):
         with isolated_env(tmp_path) as config_dir:
             with patch("clockify_export.config.CONFIG_DIR", config_dir):

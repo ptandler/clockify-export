@@ -112,6 +112,7 @@ clockify-export --install-systemd
 ```
 
 This copies the bundled service/timer into `~/.config/systemd/user/` and enables the timer.
+The installed service writes the currently resolved `clockify-export` executable path, so installs in a different directory still work correctly.
 
 See below for other options.
 
