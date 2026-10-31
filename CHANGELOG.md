@@ -7,12 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.1]
+## [0.3.1]
 
 ### Fixed
 - `--install-systemd` now uses the path of the running executable when writing the systemd service.
 
-## [0.2.0]
+## [0.3.0]
 
 ### Added
 - CLI config help now documents supported config entries and example values (`--config-help`).
