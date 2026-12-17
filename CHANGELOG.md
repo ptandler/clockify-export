@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-17
+
 ### Added
 - `mise run bump-version <patch|minor|major>` moves unreleased notes under the new version and adds the release date.
 
