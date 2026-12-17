@@ -5,7 +5,8 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   exit 1
 fi
 uv run pytest
-uv version --bump $@
+uv version --bump "$@"
+python mise-tasks/release_changelog.py "$(uv version --short)"
 git add -A
 version="v$(uv version --short)"
 git commit -m "chore: release $version"

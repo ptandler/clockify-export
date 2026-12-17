@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `mise run bump-version <patch|minor|major>` moves unreleased notes under the new version and adds the release date.
+
 ### Fixed
 - Remove dated snapshots after writing a completed month, and use `<workspace>_yyyy-mm-dd.csv` for the current-month snapshot.
 
