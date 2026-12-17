@@ -15,12 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Remove dated snapshots after writing a completed month, and use `<workspace>_yyyy-mm-dd.csv` for the current-month snapshot.
 
-## [0.3.1]
+## [0.3.1] - 2026-10-31
 
 ### Fixed
 - `--install-systemd` now uses the path of the running executable when writing the systemd service.
 
-## [0.3.0]
+## [0.3.0] - 2026-10-22
 
 ### Added
 - CLI config help now documents supported config entries and example values (`--config-help`).
@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Export state now stores each workspace name alongside the last exported timestamp so deleted or renamed workspaces remain identifiable.
 - Updated project plan status: workspace subset workflow, config help, and user systemd installation are complete and documented.
 
-## [0.2.0]
+## [0.2.0] - 2026-09-18
 
 ### Added
 - Auto-refresh cache when unknown project/client/tag ID encountered during entry processing
