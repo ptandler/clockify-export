@@ -197,6 +197,10 @@ if you copy or move them out of the directory tree:
 export/Example Workspace/2026/Example Workspace_2026-09.csv
 ```
 
+The current, incomplete month uses a dated filename such as
+`Example Workspace_2026-09-17.csv`. When the month is complete, the dated
+snapshot is removed and replaced by the month filename.
+
 ### CSV columns
 
 | Column | Description |

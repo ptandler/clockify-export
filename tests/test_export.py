@@ -11,7 +11,7 @@ import pytest
 
 from clockify_export.export import (
     CSV_HEADERS,
-    _cleanup_old_current_month_files,
+    _cleanup_incomplete_month_files,
     _fmt_date,
     _fmt_time,
     _is_current_month,
@@ -95,32 +95,46 @@ class TestIsCurrentMonth:
         assert _is_current_month(str(year), f"{month:02d}") is False
 
 
-class TestCleanupOldCurrentMonthFiles:
-    """Tests for _cleanup_old_current_month_files function."""
+class TestCleanupIncompleteMonthFiles:
+    """Tests for _cleanup_incomplete_month_files function."""
 
     def test_removes_old_files(self, tmp_path):
         year_dir = tmp_path / "2026"
         year_dir.mkdir()
-        current_file = year_dir / "ws_2026-01-2026-01-15.csv"
-        old_file = year_dir / "ws_2026-01-2026-01-10.csv"
+        current_file = year_dir / "ws_2026-01-15.csv"
+        old_file = year_dir / "ws_2026-01-10.csv"
         current_file.write_text("data")
         old_file.write_text("old data")
-        _cleanup_old_current_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
+        _cleanup_incomplete_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
         assert current_file.exists()
         assert not old_file.exists()
 
     def test_keeps_current_file(self, tmp_path):
         year_dir = tmp_path / "2026"
         year_dir.mkdir()
-        current_file = year_dir / "ws_2026-01-2026-01-15.csv"
+        current_file = year_dir / "ws_2026-01-15.csv"
         current_file.write_text("data")
-        _cleanup_old_current_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
+        _cleanup_incomplete_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
         assert current_file.exists()
+
+    def test_removes_all_snapshots_when_month_is_complete(self, tmp_path):
+        year_dir = tmp_path / "2026"
+        year_dir.mkdir()
+        snapshots = [
+            year_dir / "ws_2026-01-15.csv",
+            year_dir / "ws_2026-01-2026-01-15.csv",
+        ]
+        for snapshot in snapshots:
+            snapshot.write_text("partial")
+
+        _cleanup_incomplete_month_files(year_dir, "ws", "2026", "01")
+
+        assert all(not snapshot.exists() for snapshot in snapshots)
 
     def test_no_files(self, tmp_path):
         year_dir = tmp_path / "2026"
         year_dir.mkdir()
-        _cleanup_old_current_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
+        _cleanup_incomplete_month_files(year_dir, "ws", "2026", "01", "2026-01-15")
 
 
 class TestExportWorkspace:
@@ -319,7 +333,46 @@ class TestExportWorkspace:
 
         csv_files = list(output_dir.rglob("*.csv"))
         assert len(csv_files) == 1
-        assert now.strftime("%Y-%m-%d") in csv_files[0].name
+        assert csv_files[0].name == f"Test Workspace_{now:%Y-%m-%d}.csv"
+
+    def test_export_removes_previous_month_snapshot(self, tmp_path, mock_clockify_api):
+        output_dir = tmp_path / "export"
+        now = datetime.now(timezone.utc)
+        previous_month = now.replace(day=1)
+        if previous_month.month == 1:
+            previous_month = previous_month.replace(year=previous_month.year - 1, month=12)
+        else:
+            previous_month = previous_month.replace(month=previous_month.month - 1)
+
+        year_dir = output_dir / "Test Workspace" / str(previous_month.year)
+        year_dir.mkdir(parents=True)
+        snapshot = year_dir / f"Test Workspace_{previous_month:%Y-%m}-{previous_month:%Y-%m}-15.csv"
+        snapshot.write_text("partial")
+        mock_clockify_api.get_time_entries.return_value = [
+            {
+                "id": "previous-month-entry",
+                "timeInterval": {
+                    "start": f"{previous_month:%Y-%m}-15T09:00:00Z",
+                    "end": f"{previous_month:%Y-%m}-15T17:00:00Z",
+                    "duration": "PT8H",
+                    "timeZone": "UTC",
+                },
+                "projectId": "proj1",
+                "taskId": None,
+                "tagIds": [],
+                "description": "Previous month",
+                "billable": True,
+                "hourlyRate": {"amount": 5000, "currency": "USD"},
+                "type": "REGULAR",
+            }
+        ]
+
+        export_workspace(
+            mock_clockify_api, "ws123", "Test Workspace", output_dir, use_cache=False
+        )
+
+        assert not snapshot.exists()
+        assert (year_dir / f"Test Workspace_{previous_month:%Y-%m}.csv").exists()
 
     def test_export_handles_missing_project(self, tmp_path, mock_clockify_api):
         output_dir = tmp_path / "export"

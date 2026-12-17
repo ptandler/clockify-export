@@ -53,12 +53,18 @@ def _is_current_month(year: str, month: str) -> bool:
     return int(year) == now.year and int(month) == now.month
 
 
-def _cleanup_old_current_month_files(year_dir: Path, safe_ws_name: str, year: str, month: str, current_date_str: str) -> None:
-    """Remove old current-month files with different dates."""
+def _cleanup_incomplete_month_files(
+    year_dir: Path,
+    safe_ws_name: str,
+    year: str,
+    month: str,
+    keep_date: str | None = None,
+) -> None:
+    """Remove dated snapshots, keeping today's snapshot for the current month."""
     pattern = f"{safe_ws_name}_{year}-{month}-*.csv"
     for old_file in year_dir.glob(pattern):
-        if current_date_str not in old_file.name:
-            print(f"  Removing old current-month file: {old_file.relative_to(year_dir.parent.parent)}")
+        if keep_date is None or old_file.name != f"{safe_ws_name}_{keep_date}.csv":
+            print(f"  Removing old incomplete-month file: {old_file.relative_to(year_dir.parent.parent)}")
             old_file.unlink(missing_ok=True)
 
 
@@ -155,7 +161,7 @@ def export_workspace(
 
         # For current month, include date in filename; otherwise just year-month
         if _is_current_month(year, month):
-            csv_filename = f"{safe_ws_name}_{year}-{month}-{current_date_str}.csv"
+            csv_filename = f"{safe_ws_name}_{current_date_str}.csv"
         else:
             csv_filename = f"{safe_ws_name}_{year}-{month}.csv"
         csv_path = year_dir / csv_filename
@@ -198,9 +204,8 @@ def export_workspace(
                     (entry.get("timeInterval") or {}).get("timeZone", ""),
                 ])
 
-        # Clean up old current-month files if this is the current month
-        if _is_current_month(year, month):
-            _cleanup_old_current_month_files(year_dir, safe_ws_name, year, month, current_date_str)
+        keep_date = current_date_str if _is_current_month(year, month) else None
+        _cleanup_incomplete_month_files(year_dir, safe_ws_name, year, month, keep_date)
 
         counts[month_key] = len(month_entries)
         print(f"  Wrote {csv_path.relative_to(output_dir)} ({len(month_entries)} entries)")
